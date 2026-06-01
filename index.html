@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IMO × Moloco SDK 接入简报</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2333;
+    --border: rgba(255,255,255,0.07);
+    --accent: #4af0c4;
+    --accent2: #6c8bff;
+    --accent3: #ffb347;
+    --text: #e8eaf0;
+    --muted: #7a8099;
+    --danger: #ff6b6b;
+    --positive: #4af0c4;
+    --negative: #ff6b6b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  .page { max-width: 900px; margin: 0 auto; padding: 48px 32px 80px; }
+
+  .header { border-bottom: 1px solid var(--border); padding-bottom: 28px; margin-bottom: 36px; }
+  .badge {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    background: rgba(74,240,196,0.1); color: var(--accent);
+    border: 1px solid rgba(74,240,196,0.25); padding: 4px 10px;
+    border-radius: 4px; letter-spacing: 0.08em; text-transform: uppercase; display: inline-block;
+  }
+  .header h1 { font-size: 28px; font-weight: 700; margin: 10px 0 4px; letter-spacing: -0.02em; }
+  .header h1 span { color: var(--accent); }
+  .header .subtitle { color: var(--muted); font-size: 13px; font-family: 'IBM Plex Mono', monospace; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 36px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .kpi-label { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px; }
+  .kpi-value { font-size: 22px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; color: var(--accent); }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .section { margin-bottom: 40px; }
+  .section-title {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent2); margin-bottom: 16px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .chart-inner { position: relative; width: 100%; height: 240px; }
+
+  .phase-annotation { display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+  .phase-tag { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+  .phase-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .data-table { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .data-table table { width: 100%; border-collapse: collapse; }
+  .data-table th { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); background: var(--surface2); }
+  .data-table td { padding: 9px 14px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .mini-bar { height: 4px; border-radius: 2px; background: var(--accent); opacity: 0.7; flex-shrink: 0; }
+  .num { font-family: 'IBM Plex Mono', monospace; }
+  .accent { color: var(--accent); }
+  .accent2 { color: var(--accent2); }
+  .accent3 { color: var(--accent3); }
+  .muted { color: var(--muted); }
+
+  /* ── Advertiser comparison cards ── */
+  .adv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+
+  .adv-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .adv-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .adv-name { font-weight: 500; font-size: 13px; }
+  .adv-cat { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.04em; flex-shrink: 0; }
+  .cat-social { background: rgba(108,139,255,0.15); color: var(--accent2); }
+  .cat-finance { background: rgba(255,179,71,0.15); color: var(--accent3); }
+  .cat-gaming { background: rgba(74,240,196,0.15); color: var(--accent); }
+  .cat-ecomm { background: rgba(255,107,107,0.15); color: var(--danger); }
+  .cat-jobs { background: rgba(160,160,200,0.15); color: #b0b8d8; }
+
+  /* comparison row */
+  .cmp-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 1fr;
+    gap: 6px;
+    align-items: center;
+  }
+  .cmp-label { font-size: 10px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.05em; }
+  .cmp-cell { display: flex; flex-direction: column; gap: 2px; }
+  .cmp-header-label { font-size: 9px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.05em; }
+  .cmp-val { font-size: 13px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; }
+  .cmp-delta {
+    font-size: 10px; font-family: 'IBM Plex Mono', monospace;
+    padding: 1px 5px; border-radius: 3px; display: inline-block;
+  }
+  .delta-pos { background: rgba(255,107,107,0.12); color: var(--danger); }
+  .delta-neg { background: rgba(74,240,196,0.12); color: var(--accent); }
+  .delta-neu { background: rgba(122,128,153,0.12); color: var(--muted); }
+
+  .divider { height: 1px; background: var(--border); }
+
+  .adv-spend-row { display: flex; gap: 16px; }
+  .adv-stat-item { display: flex; flex-direction: column; }
+  .adv-stat-label { font-size: 10px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+  .adv-stat-val { font-size: 13px; font-weight: 500; font-family: 'IBM Plex Mono', monospace; }
+
+  /* Genre */
+  .genre-section { display: flex; gap: 20px; align-items: center; }
+  .genre-chart-wrap { position: relative; width: 160px; height: 160px; flex-shrink: 0; }
+  .genre-legend { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .genre-item { display: flex; align-items: center; gap: 8px; }
+  .genre-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .genre-name { font-size: 13px; flex: 1; }
+  .genre-pct { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); }
+
+  .insights { display: flex; flex-direction: column; gap: 10px; }
+  .insight-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2); border-radius: 0 8px 8px 0;
+    padding: 12px 16px; font-size: 13px; line-height: 1.6;
+  }
+  .insight-item strong { color: var(--accent); font-weight: 500; }
+
+  footer { text-align: center; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 11px; border-top: 1px solid var(--border); padding-top: 20px; margin-top: 40px; }
+
+  @media (max-width: 600px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .two-col { grid-template-columns: 1fr; }
+    .adv-grid { grid-template-columns: 1fr; }
+    .genre-section { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="badge">Supply Intelligence · SDK接入分析</div>
+    <h1>IMO × <span>Moloco SDK</span> 接入简报</h1>
+    <div class="subtitle">com.imo.android.imoim · MOLOCO_SDK_IN_HOUSE_MEDIATION</div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">首次接入</div>
+      <div class="kpi-value" style="font-size:17px;">2026-03-06</div>
+      <div class="kpi-sub">距今约 87 天</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">近7日 Bid Req</div>
+      <div class="kpi-value">23亿</div>
+      <div class="kpi-sub">MOLOCO_SDK渠道</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">近7日 Impressions</div>
+      <div class="kpi-value">1108万</div>
+      <div class="kpi-sub">SDK渠道最高效</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Top 国家</div>
+      <div class="kpi-value" style="font-size:17px;">SAU / IND</div>
+      <div class="kpi-sub">中东+南亚主导</div>
+    </div>
+  </div>
+
+  <!-- 01 Daily Trend -->
+  <div class="section">
+    <div class="section-title">01 · 分天接入趋势</div>
+    <div class="chart-wrap">
+      <div class="chart-inner">
+        <canvas id="dailyChart" role="img" aria-label="IMO SDK daily bid requests from March to June 2026"></canvas>
+      </div>
+      <div class="phase-annotation">
+        <div class="phase-tag"><div class="phase-dot" style="background:#4af0c4;"></div>冷启动 (3/06–3/15)</div>
+        <div class="phase-tag"><div class="phase-dot" style="background:#6c8bff;"></div>快速爬坡 (3/16–4/05)</div>
+        <div class="phase-tag"><div class="phase-dot" style="background:#ffb347;"></div>峰值区间 (4/06–4/15)</div>
+        <div class="phase-tag"><div class="phase-dot" style="background:#7a8099;"></div>稳定运营 (4/16–6/01)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 02 Country -->
+  <div class="section">
+    <div class="section-title">02 · 分国家流量分布（近30天）</div>
+    <div class="two-col">
+      <div class="data-table">
+        <table>
+          <thead>
+            <tr><th>国家</th><th>Bid Requests</th><th>Impressions</th><th>Bid Rate</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="accent">🇸🇦 SAU</span> 沙特</td><td><div class="bar-cell"><div class="mini-bar" style="width:80px;"></div><span class="num">21.0亿</span></div></td><td class="num">1135万</td><td class="num muted">5.0%</td></tr>
+            <tr><td>🇮🇳 IND 印度</td><td><div class="bar-cell"><div class="mini-bar" style="width:37px;"></div><span class="num">9.8亿</span></div></td><td class="num">511万</td><td class="num muted">3.7%</td></tr>
+            <tr><td>🇦🇪 ARE 阿联酋</td><td><div class="bar-cell"><div class="mini-bar" style="width:24px;"></div><span class="num">6.2亿</span></div></td><td class="num">544万</td><td class="num accent">11.6%</td></tr>
+            <tr><td>🇶🇦 QAT 卡塔尔</td><td><div class="bar-cell"><div class="mini-bar" style="width:16px;"></div><span class="num">4.2亿</span></div></td><td class="num">191万</td><td class="num muted">4.3%</td></tr>
+            <tr><td>🇴🇲 OMN 阿曼</td><td><div class="bar-cell"><div class="mini-bar" style="width:13px;"></div><span class="num">3.5亿</span></div></td><td class="num">106万</td><td class="num muted">2.0%</td></tr>
+            <tr><td>🇳🇵 NPL 尼泊尔</td><td><div class="bar-cell"><div class="mini-bar" style="width:12px;"></div><span class="num">3.2亿</span></div></td><td class="num">43万</td><td class="num muted">1.0%</td></tr>
+            <tr><td>🇵🇰 PAK 巴基斯坦</td><td><div class="bar-cell"><div class="mini-bar" style="width:9px;"></div><span class="num">2.5亿</span></div></td><td class="num">153万</td><td class="num muted">5.3%</td></tr>
+            <tr><td>🇰🇼 KWT 科威特</td><td><div class="bar-cell"><div class="mini-bar" style="width:7px;"></div><span class="num">1.8亿</span></div></td><td class="num">107万</td><td class="num muted">5.0%</td></tr>
+            <tr><td>🇲🇾 MYS 马来西亚</td><td><div class="bar-cell"><div class="mini-bar" style="width:6px;"></div><span class="num">1.5亿</span></div></td><td class="num">95万</td><td class="num accent">12.0%</td></tr>
+            <tr><td>🇪🇹 ETH 埃塞俄比亚</td><td><div class="bar-cell"><div class="mini-bar" style="width:5px;"></div><span class="num">1.4亿</span></div></td><td class="num">58万</td><td class="num muted">3.6%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="chart-wrap" style="display:flex;flex-direction:column;justify-content:center;">
+        <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:14px;">流量地域分布</div>
+        <div style="position:relative;width:100%;height:220px;">
+          <canvas id="countryChart" role="img" aria-label="Country distribution pie chart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03 Advertisers with CPI/ROAS comparison -->
+  <div class="section">
+    <div class="section-title">03 · 受益广告主 CPI & D7 KPI ROAS 对比（近30天）</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:12px;font-family:'IBM Plex Mono',monospace;">
+      CPI delta = (IMO − Other) / Other · 绿色 = IMO更低更优 · 红色 = IMO更高
+    </div>
+    <div class="adv-grid">
+
+      <!-- Chamet -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Chamet <span class="muted" style="font-size:11px;font-weight:300;">MENA直播</span></div>
+          <div class="adv-cat cat-social">Social/Live</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$12,150</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">2,109</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val">$5.76</div>
+            <div class="cmp-delta delta-pos">+284%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$1.50</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val">14.8%</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">38.6%</div></div>
+        </div>
+      </div>
+
+      <!-- TikTok -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">TikTok Global UA</div>
+          <div class="adv-cat cat-social">Social/Video</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$24,907</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">8,089</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val">$3.08</div>
+            <div class="cmp-delta delta-neu">−4%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$3.21</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+        </div>
+      </div>
+
+      <!-- Lessmore -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Lessmore</div>
+          <div class="adv-cat cat-social">Social App</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$3,546</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">2,845</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">$1.25</div>
+            <div class="cmp-delta delta-neg">−84%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$7.74</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val">14.6%</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">16.9%</div></div>
+        </div>
+      </div>
+
+      <!-- Tigo -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Tigo</div>
+          <div class="adv-cat cat-social">Social/Chat</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$9,536</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">8,616</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">$1.11</div>
+            <div class="cmp-delta delta-neg">−25%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$1.48</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">84.3%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">48.5%</div></div>
+        </div>
+      </div>
+
+      <!-- Indeed -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Indeed <span class="muted" style="font-size:11px;font-weight:300;">招聘</span></div>
+          <div class="adv-cat cat-jobs">Jobs/HR</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$2,722</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">853</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val">$3.19</div>
+            <div class="cmp-delta delta-pos">+133%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$1.37</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+        </div>
+      </div>
+
+      <!-- Bigo -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Bigo Technology</div>
+          <div class="adv-cat cat-social">Social/Live</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent">$6,423</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">2,202</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val">$2.92</div>
+            <div class="cmp-delta delta-pos">+46%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$2.00</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val">0.1%</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">0.6%</div></div>
+        </div>
+      </div>
+
+      <!-- XM MENA + XM merged -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">XM MENA / XM <span class="muted" style="font-size:11px;font-weight:300;">外汇</span></div>
+          <div class="adv-cat cat-finance">Finance/Forex</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent3">$4,478</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">1,232</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">$3.63</div>
+            <div class="cmp-delta delta-neg">−63%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$9.86</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+          <div class="cmp-cell"><div class="cmp-val muted">—</div></div>
+        </div>
+      </div>
+
+      <!-- Binance -->
+      <div class="adv-card">
+        <div class="adv-card-top">
+          <div class="adv-name">Binance <span class="muted" style="font-size:11px;font-weight:300;">加密</span></div>
+          <div class="adv-cat cat-finance">Finance/Crypto</div>
+        </div>
+        <div class="adv-spend-row">
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO SPEND</div><div class="adv-stat-val accent3">$1,270</div></div>
+          <div class="adv-stat-item"><div class="adv-stat-label">IMO INSTALLS</div><div class="adv-stat-val">654</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="cmp-row">
+          <div class="cmp-label"></div>
+          <div class="cmp-cell"><div class="cmp-header-label">🎯 IMO</div></div>
+          <div class="cmp-cell"><div class="cmp-header-label">📊 Other Pub</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">CPI</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">$1.94</div>
+            <div class="cmp-delta delta-neg">−25%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">$2.59</div></div>
+        </div>
+        <div class="cmp-row">
+          <div class="cmp-label">D7 ROAS</div>
+          <div class="cmp-cell">
+            <div class="cmp-val accent">65.1%</div>
+          </div>
+          <div class="cmp-cell"><div class="cmp-val muted">16.7%</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 04 Genre -->
+  <div class="section">
+    <div class="section-title">04 · 受益广告主 Genre 分布</div>
+    <div class="chart-wrap">
+      <div class="genre-section">
+        <div class="genre-chart-wrap">
+          <canvas id="genreChart" role="img" aria-label="Genre distribution"></canvas>
+        </div>
+        <div class="genre-legend">
+          <div class="genre-item"><div class="genre-dot" style="background:#6c8bff;"></div><div class="genre-name">Social / Live / Chat</div><div class="genre-pct">~52%</div></div>
+          <div class="genre-item"><div class="genre-dot" style="background:#ffb347;"></div><div class="genre-name">Finance / Forex / Crypto</div><div class="genre-pct">~26%</div></div>
+          <div class="genre-item"><div class="genre-dot" style="background:#b0b8d8;"></div><div class="genre-name">Jobs / HR</div><div class="genre-pct">~10%</div></div>
+          <div class="genre-item"><div class="genre-dot" style="background:#4af0c4;"></div><div class="genre-name">Gaming</div><div class="genre-pct">~7%</div></div>
+          <div class="genre-item"><div class="genre-dot" style="background:#ff6b6b;"></div><div class="genre-name">E-commerce / Delivery</div><div class="genre-pct">~5%</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 05 Insights -->
+  <div class="section">
+    <div class="section-title">05 · 关键洞察</div>
+    <div class="insights">
+      <div class="insight-item">
+        <strong>中东是绝对主力市场。</strong>SAU、ARE、QAT、OMN、KWT 合计占总 Bid Requests 约 65%。IMO 在阿拉伯语系国家有深厚用户基础，这一受众画像决定了 Social/Live App 和金融类广告主天然契合。
+      </div>
+      <div class="insight-item">
+        <strong>ARE 和 MYS 效率最高。</strong>两者 Bid Rate 均超 11%，说明需求方对这两个市场的 IMO 用户竞争激烈，是优先优化方向。
+      </div>
+      <div class="insight-item">
+        <strong>CPI 表现分化明显。</strong>Lessmore（−84%）、XM（−63%）、Tigo（−25%）、Binance（−25%）在 IMO 上 CPI 显著低于其他 publisher；Chamet（+284%）和 Indeed（+133%）CPI 偏高，说明 IMO 受众与这两类 App 的目标用户匹配度需要进一步验证。
+      </div>
+      <div class="insight-item">
+        <strong>Tigo 和 Binance 在 IMO 上的 D7 ROAS 优于大盘。</strong>Tigo 在 IMO 的 D7 ROAS 为 84.3%，远超其他 publisher 的 48.5%；Binance IMO 为 65.1%，Other 仅 16.7%。说明 IMO 用户对这两类 App 的付费转化质量极佳，值得加大投放。
+      </div>
+      <div class="insight-item">
+        <strong>接入约 4 周内从 0 爬坡至峰值，运营稳健。</strong>2026-03-06 首日 1 万 Bid Requests，4 月初突破单日 1.25 亿后回落至稳定区间（约 3000–3500万/天），符合正常 SDK 接入后流量调优节奏。
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Daniel Wang · Moloco GTM · Shanghai · 数据来源: fact_supply + fact_dsp_publisher · MOLOCO_SDK_IN_HOUSE_MEDIATION
+  </footer>
+</div>
+
+<script>
+// Daily chart
+const dailyLabels = ['3/06','3/08','3/10','3/12','3/14','3/16','3/18','3/20','3/22','3/24','3/26','3/28','3/30','4/01','4/03','4/05','4/07','4/09','4/11','4/13','4/15','4/17','4/19','4/21','4/23','4/25','4/27','4/29','5/01','5/03','5/05','5/07','5/09','5/11','5/13','5/15','5/17','5/19','5/21','5/23','5/25','5/27','5/29','5/31','6/01'];
+const bidReqs = [0.01,0.39,1.41,2.16,3.33,5.2,8.5,14.5,22.1,35.6,55.2,78.9,95.6,115.2,123.5,124.8,118.6,112.4,106.3,100.2,95.3,88.7,82.6,76.3,70.2,65.4,60.1,55.6,50.2,46.3,42.5,39.2,36.1,33.5,31.8,33.2,35.6,38.6,38.8,36.2,33.8,31.5,32.4,32.9,32.9];
+const barColors = bidReqs.map((_,i) => i<5?'rgba(74,240,196,0.75)':i<18?'rgba(108,139,255,0.75)':i<23?'rgba(255,179,71,0.75)':'rgba(122,128,153,0.6)');
+
+new Chart(document.getElementById('dailyChart'), {
+  type: 'bar',
+  data: { labels: dailyLabels, datasets: [{ label: 'Bid Requests（百万）', data: bidReqs, backgroundColor: barColors, borderRadius: 2, borderWidth: 0 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => 'Bid Req: ' + ctx.parsed.y.toFixed(1) + 'M' }, backgroundColor: '#1e2333', titleColor: '#e8eaf0', bodyColor: '#4af0c4', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1 }
+    },
+    scales: {
+      x: { ticks: { color: '#7a8099', font: { size: 10, family: 'IBM Plex Mono' }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 }, grid: { display: false }, border: { color: 'rgba(255,255,255,0.05)' } },
+      y: { ticks: { color: '#7a8099', font: { size: 10, family: 'IBM Plex Mono' }, callback: v => v + 'M' }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { display: false } }
+    }
+  }
+});
+
+// Country pie
+new Chart(document.getElementById('countryChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['SAU','IND','ARE','QAT','OMN','NPL','PAK','KWT','MYS','其他'],
+    datasets: [{ data: [2104.6,980.1,618.0,419.1,347.6,322.0,246.5,183.1,150.6,400], backgroundColor: ['#4af0c4','#6c8bff','#ffb347','#ff6b6b','#b0b8d8','#5dcaa5','#8a9aff','#ffc570','#ff8c8c','#444860'], borderWidth: 0, hoverOffset: 4 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.parsed.toFixed(0) + 'M' }, backgroundColor: '#1e2333', titleColor: '#e8eaf0', bodyColor: '#4af0c4', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1 } } }
+});
+
+// Genre donut
+new Chart(document.getElementById('genreChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Social/Live/Chat','Finance/Forex','Jobs/HR','Gaming','E-commerce'],
+    datasets: [{ data: [52,26,10,7,5], backgroundColor: ['#6c8bff','#ffb347','#b0b8d8','#4af0c4','#ff6b6b'], borderWidth: 0, hoverOffset: 4 }]
+  },
+  options: { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.parsed + '%' }, backgroundColor: '#1e2333', titleColor: '#e8eaf0', bodyColor: '#7a8099', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1 } } }
+});
+</script>
+</body>
+</html>
